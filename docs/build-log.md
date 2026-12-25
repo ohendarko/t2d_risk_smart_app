@@ -62,3 +62,17 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
 - **Known limit, from the planned URLs:** opening `/patients/<id>`, or reloading
   `/patients?q=<name>`, sends that id or search term to the app's own web server as part of
   the page address. A real deployment should avoid that.
+
+## Stage 4: Patient page and eligibility (done)
+
+- **Files:** `src/lib/features/{dates,eligibility}.ts`, `src/lib/fhir/patient.ts`,
+  `src/lib/fhir/codes.ts` (`hasCode`), `src/components/useLoad.ts`,
+  `src/components/patient/{PatientView,EligibilitySection,PredictSection}.tsx`,
+  `src/app/patients/[id]/page.tsx`, `tests/features/eligibility.test.ts`,
+  `tests/fhir/patient.test.ts`.
+- **Checks:** lint, typecheck and test pass (59 tests, 12 of them for eligibility).
+- **Decisions I made**
+  - If a patient has several type 2 diabetes entries and one has no date, the earliest dated
+    one is the index date. SQL `MIN` does the same.
+  - Rules that need a diagnosis date show "Not met: cannot be checked" when there is none.
+  - An id with characters FHIR does not allow shows "Patient not found" and is never requested.

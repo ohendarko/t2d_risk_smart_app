@@ -25,7 +25,10 @@ if [ -e "$OUT_DIR/fhir" ] || [ -e "$OUT_DIR/csv" ]; then
   exit 1
 fi
 
-java -Xmx4g -jar "$SYNTHEA_JAR" \
+# Synthea starts one worker per core, each holding a whole patient in memory. Fewer workers
+# keep a laptop usable; the seeds make the people the same either way.
+nice -n 10 java "-Xmx${SYNTHEA_HEAP:-2500m}" "-XX:ActiveProcessorCount=${SYNTHEA_THREADS:-4}" \
+  -jar "$SYNTHEA_JAR" \
   -p 2000 \
   -s 42 \
   -cs 42 \
