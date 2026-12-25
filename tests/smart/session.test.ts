@@ -7,6 +7,8 @@ import {
   clearSession,
   completeSignIn,
   getClient,
+  requireToken,
+  type SmartClient,
   startSignIn,
 } from "@/lib/smart/session";
 
@@ -35,7 +37,7 @@ const liveSession = () => ({
 });
 
 beforeEach(() => {
-  oauth2.ready.mockReset().mockResolvedValue({ isClient: true });
+  oauth2.ready.mockReset().mockResolvedValue({ isClient: true, request() {} });
   oauth2.authorize.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
@@ -72,8 +74,24 @@ describe("getClient", () => {
 
   test("returns the client while the token is live", async () => {
     vi.stubGlobal("window", fakeWindow(liveSession()));
-    expect(await getClient()).toEqual({ isClient: true });
+    expect(await getClient()).toMatchObject({ isClient: true });
   });
+});
+
+test("once the server has ended the session, nothing is sent without a token", async () => {
+  let token: string | null = "t";
+  const send = vi.fn(async () => {
+    token = null; // What fhirclient does on a 401.
+    throw Object.assign(new Error(), { status: 401 });
+  });
+  const client = requireToken({
+    request: send,
+    getState: () => token,
+  } as unknown as SmartClient);
+
+  await expect(client.request("Patient")).rejects.toMatchObject({ status: 401 });
+  await expect(client.request("Patient")).rejects.toMatchObject({ status: 401 });
+  expect(send).toHaveBeenCalledTimes(1);
 });
 
 describe("sign-in and sign-out", () => {

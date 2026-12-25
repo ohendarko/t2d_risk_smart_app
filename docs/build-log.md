@@ -150,3 +150,25 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
   - Tailwind now looks for class names in `src/` only. It was scanning the whole project, and
     with the parity data present the build ran out of memory. If that ever returns, delete
     `.next` once: an old build cache can keep the wider scan.
+
+## Stage 8: Risk result screen (done)
+
+- **Files:** `src/lib/display/{risk,features}.ts`, `src/lib/model/cohort.ts`,
+  `src/components/patient/{PredictSection,ProgressSteps,RiskResult}.tsx`,
+  `src/lib/smart/session.ts`, `tests/display/`, `tests/smart/session.test.ts`.
+- **Checks:** lint, typecheck, test and build pass (190 tests, 1 skipped).
+- **Checked in a real browser:** the built app was driven in headless Chrome with a stand-in
+  session against the sandbox's open endpoint, so everything except the sign-in itself was
+  exercised. Search, filter, "Load more" (48 cards, no duplicates), Back restoring the search,
+  an ineligible patient, a prediction by keyboard only, a patient with no labs, the offline
+  message, the result being gone after leaving the page, and sign-out all worked. For a
+  prediction, the only data sent to the app's server was the 13 inputs. No console errors.
+- **Decisions I made**
+  - After a 401, fhirclient drops the token and sends later requests without one. The app now
+    refuses to send them and keeps asking for a new sign-in. The browser check found this.
+  - The result also says "This is an estimate as of the diagnosis date, not as of today",
+    because many sandbox diagnoses are decades old.
+  - Both comparison bars use a fixed 0 to 100% scale, so patients can be compared fairly.
+  - The base rate is one constant, and a test checks it against the model card.
+  - The card scrolls into view when ready, so the notice is visible. Focus stays on the button.
+  - A note under the inputs says that active medications are partly inferred.

@@ -47,7 +47,23 @@ function hasLiveToken(): boolean {
 export async function getClient(): Promise<SmartClient | null> {
   if (typeof window === "undefined" || !hasLiveToken()) return null;
   const FHIR = await loadFhir();
-  return FHIR.oauth2.ready();
+  return requireToken(await FHIR.oauth2.ready());
+}
+
+/**
+ * When the server answers 401, fhirclient drops the token and would send any later request
+ * without one. This makes later requests fail the same way instead, so an expired session
+ * keeps asking for a new sign-in.
+ */
+export function requireToken(client: SmartClient): SmartClient {
+  const send = client.request.bind(client);
+  client.request = async (...args) => {
+    if (!client.getState("tokenResponse.access_token")) {
+      throw Object.assign(new Error("The session has expired."), { status: 401 });
+    }
+    return send(...args);
+  };
+  return client;
 }
 
 /**
