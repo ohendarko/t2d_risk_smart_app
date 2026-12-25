@@ -49,7 +49,11 @@ export function EligibilitySection({
         {state.status === "loaded" && <Rules eligibility={state.data} />}
       </section>
       {state.status === "loaded" && (
-        <PredictSection eligibility={state.data} />
+        <PredictSection
+          patient={patient}
+          patientId={patientId}
+          eligibility={state.data}
+        />
       )}
     </>
   );

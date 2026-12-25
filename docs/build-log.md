@@ -76,3 +76,25 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
     one is the index date. SQL `MIN` does the same.
   - Rules that need a diagnosis date show "Not met: cannot be checked" when there is none.
   - An id with characters FHIR does not allow shows "Patient not found" and is never requested.
+
+## Stage 5: FHIR to model features (done)
+
+- **Files:** `src/lib/fhir/{record,codes}.ts`, `src/lib/features/{build,encounterClass}.ts`,
+  `src/lib/model/schema.ts`, `src/components/patient/{PredictSection,EligibilitySection}.tsx`,
+  `tests/fixtures/fhir.ts`, `tests/features/{build,encounterClass}.test.ts`,
+  `tests/model/schema.test.ts`, `tests/fhir/record.test.ts`, `package.json` (`tsx`, used from
+  Stage 6 on).
+- **Checks:** lint, typecheck and test pass (114 tests).
+- **Checked against the open sandbox endpoint (no sign-in):** of 72 patients with type 2
+  diabetes, 41 are eligible and all 41 produce valid inputs. The other 31 have less than two
+  years of history. Fetching a record takes about 1 to 2 seconds. Many eligible patients were
+  diagnosed decades ago and have no labs in the window.
+- **PARITY, provisional:** (1) visit class comes from `Encounter.class` plus `Encounter.type`;
+  (2) a prescription counts as active only if its status is `active`. Stage 6 settles both.
+- **Decisions I made**
+  - Systolic pressure is also read from panel `55284-4`. The spec names only `85354-9`, but
+    nearly all sandbox readings use the older code.
+  - Searches are a day or more wider than the rules, and lab searches also stop just after the
+    index date, which avoids downloading decades of later results.
+  - A gender other than male or female, or a lab outside the model's range, stops the
+    prediction with a message naming the input. It is never replaced with a guess.
