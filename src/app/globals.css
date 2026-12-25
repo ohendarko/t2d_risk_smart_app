@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Look for class names in src/ only. Scanning the whole project also reads the parity
+   harness's data folder, which can be 30 GB and makes the build run out of memory. */
+@import "tailwindcss" source("../");
 
 @theme inline {
   --font-sans: var(--font-geist-sans);

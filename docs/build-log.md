@@ -129,3 +129,24 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
     the memory on this machine.
 - **Left undone:** nothing. `tools/parity/data/` (about 30 GB, gitignored) can be deleted. The
   scripts recreate it.
+
+## Stage 7: Model call through a server route (done)
+
+- **Files:** `src/app/api/{predict,model-info}/route.ts`, `src/lib/model/{api,upstream,client}.ts`,
+  `src/components/patient/PredictSection.tsx`, `src/app/globals.css`,
+  `docs/reference/predict_body.json` (downloaded from the model repo), ADR 0004,
+  `tests/api/`, `tests/model/client.test.ts`, `tests/contract/model.test.ts`.
+- **Checks:** lint, typecheck, test and build pass (176 tests, 1 skipped).
+- **Contract test:** run once with `RUN_CONTRACT=1` against the live API; it passed (177 tests).
+- **Checked in the build output:** the model's address is not in any browser file.
+- **Decisions I made**
+  - No `runtime` or `revalidate` exports: this project's `cacheComponents` setting forbids
+    them. The routes run on Node.js by default, and `/api/model-info` uses `use cache` with a
+    one-hour refresh.
+  - `/api/model-info` returns only the fields the app shows.
+  - The 10-second limit stays as specified, although the model can take more than 20 seconds to
+    wake after a quiet spell. The first prediction may then say "The model took too long to
+    answer. Try again."
+  - Tailwind now looks for class names in `src/` only. It was scanning the whole project, and
+    with the parity data present the build ran out of memory. If that ever returns, delete
+    `.next` once: an old build cache can keep the wider scan.

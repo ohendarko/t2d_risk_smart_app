@@ -6,11 +6,14 @@ import { buildFeatures } from "@/lib/features/build";
 import type { Eligibility } from "@/lib/features/eligibility";
 import { fetchRecord } from "@/lib/fhir/record";
 import type { Patient } from "@/lib/fhir/types";
-import { FeatureError, type Features } from "@/lib/model/schema";
+import type { Prediction } from "@/lib/model/api";
+import { ModelError, predictRisk } from "@/lib/model/client";
+import { FeatureError } from "@/lib/model/schema";
+import { SYNTHETIC_NOTICE } from "@/lib/site";
 
 type State =
   | { status: "idle" | "working" }
-  | { status: "ready"; features: Features }
+  | { status: "ready"; prediction: Prediction }
   | { status: "failed"; message: string };
 
 export function PredictSection({
@@ -32,12 +35,12 @@ export function PredictSection({
     try {
       const record = await fetchRecord(client, patientId, index);
       const { features } = buildFeatures(patient, record, index);
-      setState({ status: "ready", features });
+      setState({ status: "ready", prediction: await predictRisk(features) });
     } catch (error) {
       setState({
         status: "failed",
         message:
-          error instanceof FeatureError
+          error instanceof FeatureError || error instanceof ModelError
             ? error.message
             : "Could not load this patient's records.",
       });
@@ -72,14 +75,8 @@ export function PredictSection({
       {state.status === "failed" && <p role="alert">{state.message}</p>}
       {state.status === "ready" && (
         <div role="status">
-          <p className="font-medium">Inputs ready</p>
-          <ul>
-            {Object.entries(state.features).map(([name, value]) => (
-              <li key={name}>
-                {name}: {value ?? "not measured"}
-              </li>
-            ))}
-          </ul>
+          <p className="font-medium">{SYNTHETIC_NOTICE}</p>
+          <pre>{JSON.stringify(state.prediction, null, 2)}</pre>
         </div>
       )}
     </section>

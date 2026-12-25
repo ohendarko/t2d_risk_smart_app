@@ -1,0 +1,4 @@
+{"age_at_index": 55, "gender": "F", "prior_ambulatory_2y": 4, "prior_emergency_2y": 1,
+ "prior_inpatient_2y": 0, "prior_urgentcare_2y": 1, "prior_prediabetes": 1,
+ "active_conditions_at_index": 5, "active_medications_at_index": 2, "hba1c_latest": 7.9,
+ "bmi_latest": 31.2, "sbp_latest": 138, "egfr_latest": 82}
