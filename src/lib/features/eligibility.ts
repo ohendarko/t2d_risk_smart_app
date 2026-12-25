@@ -1,7 +1,7 @@
 import { CF_DIABETES_CODE, hasCode, SNOMED, T2D_CODE } from "@/lib/fhir/codes";
 import { ageOn, formatDate } from "@/lib/fhir/format";
 import type { Condition, Patient } from "@/lib/fhir/types";
-import { addDays, type IsoDate, toUtcDate } from "./dates";
+import { addDays, type IsoDate, toUtcDate, toWrittenDate } from "./dates";
 
 /** Days of history needed before the diagnosis, from cohort_candidates.sql. */
 export const LOOKBACK_DAYS = 730;
@@ -35,7 +35,7 @@ export function checkEligibility(
   firstEncounterDate: string | null,
 ): Eligibility {
   const t2d = conditions.filter((c) => hasCode(c.code, SNOMED, T2D_CODE));
-  const indexDate = earliest(t2d.map((c) => toUtcDate(c.onsetDateTime)));
+  const indexDate = earliest(t2d.map((c) => toWrittenDate(c.onsetDateTime)));
   const ageAtIndex = indexDate ? ageOn(patient.birthDate, indexDate) : null;
 
   const rules = [

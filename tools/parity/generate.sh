@@ -4,6 +4,10 @@
 # github.com/ohendarko/synthea-acute-care-risk.
 #
 #   SYNTHEA_JAR=tools/synthea-with-dependencies.jar tools/parity/generate.sh
+#
+# To check the rules on people they were not developed on, use another seed and folder:
+#
+#   SEED=7 POPULATION=1000 OUT_DIR=tools/parity/data/holdout tools/parity/generate.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -29,8 +33,8 @@ fi
 # keep a laptop usable; the seeds make the people the same either way.
 nice -n 10 java "-Xmx${SYNTHEA_HEAP:-2500m}" "-XX:ActiveProcessorCount=${SYNTHEA_THREADS:-4}" \
   -jar "$SYNTHEA_JAR" \
-  -p 2000 \
-  -s 42 \
+  -p "${POPULATION:-2000}" \
+  -s "${SEED:-42}" \
   -cs 42 \
   -r 20261201 \
   --exporter.baseDirectory "$OUT_DIR" \

@@ -14,6 +14,10 @@ export const INDEX = "2015-06-01";
 const snomed = (code: string) => ({
   coding: [{ system: "http://snomed.info/sct", code }],
 });
+/** A visit's reason, for tests where it decides the visit's class. */
+export const because = (code: string): Partial<Encounter> => ({
+  reasonCode: [snomed(code)],
+});
 const loinc = (code: string) => ({
   coding: [{ system: "http://loinc.org", code }],
 });
@@ -69,11 +73,13 @@ export const lab = (
   code: string,
   effectiveDateTime: string,
   value?: number,
+  extra: Partial<Observation> = {},
 ): Observation => ({
   resourceType: "Observation",
   code: loinc(code),
   effectiveDateTime,
   valueQuantity: value === undefined ? undefined : { value },
+  ...extra,
 });
 
 export const bpPanel = (

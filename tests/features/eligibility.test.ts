@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addDays, toUtcDate } from "@/lib/features/dates";
+import { addDays, toUtcDate, toWrittenDate } from "@/lib/features/dates";
 import { checkEligibility } from "@/lib/features/eligibility";
 import type { Condition, Patient } from "@/lib/fhir/types";
 
@@ -44,6 +44,12 @@ describe("checkEligibility mirrors cohort_candidates.sql", () => {
   test("the index date is the earliest diagnosis, whatever the order", () => {
     const result = check({ conditions: [t2d("2018-01-01"), t2d(INDEX)] });
     expect(result.indexDate).toBe(INDEX);
+  });
+
+  test("the index date is the date as written, not the UTC date", () => {
+    // Stage 6: converting to UTC moved 17% of index dates by a day.
+    const result = check({ conditions: [t2d("2015-05-31T22:00:00-04:00")] });
+    expect(result.indexDate).toBe("2015-05-31");
   });
 
   test("no type 2 diabetes", () => {
@@ -101,6 +107,11 @@ describe("dates", () => {
     expect(toUtcDate("2015-05-31T21:30:00-04:00")).toBe("2015-06-01");
     expect(toUtcDate("2015-05-31T21:30:00Z")).toBe("2015-05-31");
     expect(toUtcDate("2015-05-31")).toBe("2015-05-31");
+  });
+  test("written dates ignore the time zone", () => {
+    expect(toWrittenDate("2015-05-31T21:30:00-04:00")).toBe("2015-05-31");
+    expect(toWrittenDate("2015-05")).toBeNull();
+    expect(toWrittenDate(undefined)).toBeNull();
   });
   test("a date without a day is not a usable date", () => {
     expect(toUtcDate("2015")).toBeNull();

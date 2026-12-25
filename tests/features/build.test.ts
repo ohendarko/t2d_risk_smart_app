@@ -91,6 +91,19 @@ describe("visits in the two years before the index date", () => {
   test("each visit counts, even two on one day", () => {
     expect(emergencies("2015-01-01T08:00:00Z", "2015-01-01T20:00:00Z")).toBe(2);
   });
+  test("a check-up counts as ambulatory only if no lab was taken at it", () => {
+    const checkUp = visit("2015-01-01", "AMB", "185349003", { id: "v1" });
+    const at = (reference: string) =>
+      features({
+        encounters: [checkUp],
+        observations: [
+          lab("4548-4", "2015-01-01", 6, { encounter: { reference } }),
+        ],
+      }).prior_ambulatory_2y;
+    expect(at("Encounter/v1")).toBe(0);
+    expect(at("urn:uuid:v1")).toBe(0);
+    expect(at("Encounter/another")).toBe(1);
+  });
   test("a visit with no date is left out", () => {
     expect(
       features({ encounters: [{ resourceType: "Encounter", class: { code: "EMER" } }] })
@@ -125,6 +138,11 @@ describe("conditions", () => {
         .active_conditions_at_index,
     ).toBe(expected);
   });
+  test("condition dates are used as written, not converted to UTC", () => {
+    // 22:00 on 31 May in Boston. In UTC this would be 1 June, the index date.
+    const lateEvening = condition(PREDIABETES, "2015-05-31T22:00:00-04:00");
+    expect(features({ conditions: [lateEvening] }).prior_prediabetes).toBe(1);
+  });
   test("a condition starting on the index date is not active before it", () => {
     expect(
       features({ conditions: [condition("44054006", INDEX)] })
@@ -151,6 +169,38 @@ describe("medications", () => {
         .active_medications_at_index;
     expect(at(dayBefore)).toBe(1);
     expect(at(INDEX)).toBe(0);
+  });
+  test("an ended prescription with no renewal is over", () => {
+    expect(
+      features({ medications: [medication("860975", dayBefore, "completed")] })
+        .active_medications_at_index,
+    ).toBe(0);
+  });
+  describe("a drug renewed on or after the index date was being taken on it", () => {
+    const renewed = (previous: string, next: string, status = "completed") =>
+      features({
+        medications: [
+          medication("860975", previous, status),
+          medication("860975", next, status),
+        ],
+      }).active_medications_at_index;
+
+    test("if the prescription before was within 400 days", () => {
+      expect(renewed(addDays(INDEX, -400), dayAfter)).toBe(1);
+      expect(renewed(addDays(INDEX, -401), dayAfter)).toBe(0);
+    });
+    test("a renewal on the index date itself counts", () => {
+      expect(renewed(dayBefore, INDEX)).toBe(1);
+    });
+    test("FHIR servers may say stopped instead of completed", () => {
+      expect(renewed(dayBefore, dayAfter, "stopped")).toBe(1);
+    });
+    test("prescriptions entered in error are ignored", () => {
+      expect(renewed(dayBefore, dayAfter, "entered-in-error")).toBe(0);
+    });
+    test("a drug first prescribed after the index date does not count", () => {
+      expect(renewed(dayAfter, addDays(INDEX, 300))).toBe(0);
+    });
   });
   test("repeat prescriptions of one drug count once", () => {
     expect(
@@ -190,6 +240,11 @@ describe("labs in the three years up to and including the index date", () => {
     expect(
       hba1c(lab("4548-4", "2015-01-01", 6.5), lab("4548-4", "2015-02-01")),
     ).toBe(6.5);
+  });
+  test("values are rounded half up to one decimal, as in the training data", () => {
+    expect(hba1c(lab("4548-4", "2015-01-01", 7.003057689925757))).toBe(7);
+    expect(hba1c(lab("4548-4", "2015-01-01", 6.65))).toBe(6.7);
+    expect(hba1c(lab("4548-4", "2015-01-01", 10.15))).toBe(10.2);
   });
   test("each code fills its own feature", () => {
     expect(

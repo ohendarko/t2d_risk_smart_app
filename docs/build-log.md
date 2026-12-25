@@ -98,3 +98,34 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
     index date, which avoids downloading decades of later results.
   - A gender other than male or female, or a lab outside the model's range, stops the
     prediction with a message naming the input. It is never replaced with a guess.
+
+## Stage 6: Parity test (done)
+
+- **Files:** `tools/parity/{generate.sh,reference.py,app_side.ts,compare.py,make_golden.ts}`,
+  `docs/parity-report.md`, ADR 0003, `tests/features/golden.test.ts`,
+  `tests/fixtures/golden/` (10 patients, 355 KB), changes to `src/lib/features/`
+  (`encounterClass.ts`, new `medications.ts`, `dates.ts`, `build.ts`, `eligibility.ts`) and
+  `src/lib/fhir/` (`record.ts`, new `references.ts`).
+- **Checks:** lint, typecheck and test pass. Six rules were each broken on purpose (such as
+  730 to 731 days), and the tests failed every time.
+- **Match rates:** cohort, index date and 11 features 100%; `prior_ambulatory_2y` 99.4%;
+  `active_medications_at_index` 84.9%. On a second population (seed 7, 83 cohort patients) every
+  feature is at 100% except medications, at 84.3%. The remaining differences change the risk by
+  0.62 percentage points at most.
+- **Runs:** first run: index date 82.6%, ambulatory 29.4%, inpatient 97.1%, urgent care 98.8%,
+  medications 52.6%, labs 7.5% to 83.8%. After written condition dates and one-decimal labs:
+  index date and all labs 100%. After the visit and medication rules: the final rates above.
+- **Decisions I made**
+  - **This departs from the Stage 5 prompt:** condition dates are not converted to UTC. The
+    training SQL did not convert them, and doing so moved 17% of index dates by a day.
+  - Both PARITY questions are settled; ADR 0003 has the rules and the evidence.
+  - Synthea is pinned to v4.0.0, because the model repo does not say which version it used.
+  - Prescriptions are now fetched with no date limit, because later renewals show which drugs
+    were being taken at the index date. Prescriptions that point to a separate `Medication`
+    resource are followed too.
+  - `reference.json` also holds the follow-up flag, so the report covers both the patients the
+    app accepts and the exact training cohort.
+  - `generate.sh` limits Synthea to 4 threads and 2.5 GB. With its defaults it used nearly all
+    the memory on this machine.
+- **Left undone:** nothing. `tools/parity/data/` (about 30 GB, gitignored) can be deleted. The
+  scripts recreate it.

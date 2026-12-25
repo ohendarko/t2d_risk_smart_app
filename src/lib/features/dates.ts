@@ -19,6 +19,16 @@ export function toUtcDate(value: string | undefined): IsoDate | null {
   return Number.isNaN(time) ? null : new Date(time).toISOString().slice(0, 10);
 }
 
+/**
+ * The calendar date exactly as written, with no time zone conversion. Use this for condition
+ * dates only: the training pipeline took them straight from the date text. Stage 6 measured
+ * the difference: converting to UTC moved 17% of index dates by a day.
+ */
+export function toWrittenDate(value: string | undefined): IsoDate | null {
+  const date = value?.slice(0, 10) ?? "";
+  return DATE_ONLY.test(date) ? date : null;
+}
+
 /** Calendar arithmetic in UTC, so clock changes cannot shift the day. */
 export function addDays(date: IsoDate, days: number): IsoDate {
   const at = new Date(`${date}T00:00:00Z`);

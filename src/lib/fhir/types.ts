@@ -55,17 +55,24 @@ export interface Encounter {
   id?: string;
   class?: Coding;
   type?: CodeableConcept[];
+  reasonCode?: CodeableConcept[];
   period?: { start?: string; end?: string };
-  serviceProvider?: Reference;
 }
 
 export interface MedicationRequest {
   resourceType: "MedicationRequest";
   id?: string;
   status?: string;
+  /** Either the drug itself, or a reference to a Medication resource that holds it. */
   medicationCodeableConcept?: CodeableConcept;
+  medicationReference?: Reference;
   authoredOn?: string;
-  reasonReference?: Reference[];
+}
+
+export interface Medication {
+  resourceType: "Medication";
+  id?: string;
+  code?: CodeableConcept;
 }
 
 export interface Quantity {
@@ -77,6 +84,7 @@ export interface Observation {
   resourceType: "Observation";
   id?: string;
   code?: CodeableConcept;
+  encounter?: Reference;
   effectiveDateTime?: string;
   valueQuantity?: Quantity;
   component?: { code?: CodeableConcept; valueQuantity?: Quantity }[];

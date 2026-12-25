@@ -18,8 +18,13 @@ import type {
   Patient,
 } from "@/lib/fhir/types";
 import { type FeatureName, type Features, parseFeatures } from "@/lib/model/schema";
-import { addDays, type IsoDate, toUtcDate } from "./dates";
-import { type CountedClass, countedClass } from "./encounterClass";
+import { addDays, type IsoDate, toUtcDate, toWrittenDate } from "./dates";
+import {
+  type CountedClass,
+  countedClass,
+  visitsWithLabs,
+} from "./encounterClass";
+import { activePrescriptions } from "./medications";
 
 export const ENCOUNTER_WINDOW_DAYS = 730;
 export const LAB_WINDOW_DAYS = 1095;
@@ -125,9 +130,10 @@ function visitsByClass(
     inpatient: [],
     urgentcare: [],
   };
+  const withLabs = visitsWithLabs(record.observations);
   for (const encounter of record.encounters) {
     const date = toUtcDate(encounter.period?.start);
-    const visitClass = countedClass(encounter);
+    const visitClass = countedClass(encounter, withLabs);
     if (visitClass && date && date >= from && date < indexDate) {
       visits[visitClass].push({ label: labelOf(encounter.type?.[0]), date });
     }
@@ -138,7 +144,7 @@ function visitsByClass(
 /** SQL "cond": every rule there also requires onset_date < index_date. */
 function startedBefore(conditions: Condition[], indexDate: IsoDate) {
   return conditions.flatMap((condition) => {
-    const date = toUtcDate(condition.onsetDateTime);
+    const date = toWrittenDate(condition.onsetDateTime);
     return date && date < indexDate ? [{ condition, date }] : [];
   });
 }
@@ -154,35 +160,24 @@ function activeConditions(conditions: Condition[], indexDate: IsoDate): Item[] {
   return onePerCode(
     startedBefore(conditions, indexDate)
       .filter(({ condition }) => {
-        const resolved = toUtcDate(condition.abatementDateTime);
+        const resolved = toWrittenDate(condition.abatementDateTime);
         return resolved === null || resolved >= indexDate;
       })
       .map(({ condition, date }) => ({ concept: condition.code, date })),
   );
 }
 
-/** SQL "meds": started before the index date and not stopped before it. */
+/** SQL "meds": started before the index date and not stopped before it. Each code once. */
 function activeMedications(
   medications: MedicationRequest[],
   indexDate: IsoDate,
 ): Item[] {
   return onePerCode(
-    medications.flatMap((medication) => {
-      const date = toUtcDate(medication.authoredOn);
-      return date && date < indexDate && isOngoing(medication)
-        ? [{ concept: medication.medicationCodeableConcept, date }]
-        : [];
-    }),
+    activePrescriptions(medications, indexDate).map(({ medication, date }) => ({
+      concept: medication.medicationCodeableConcept,
+      date,
+    })),
   );
-}
-
-/**
- * PARITY: training used the CSV's STOP date. A FHIR MedicationRequest has no stop date, only
- * a status as of today. For now a prescription still "active" today counts as active at the
- * index date, and one that has ended counts as ended before it. Stage 6 checks this.
- */
-function isOngoing(medication: MedicationRequest): boolean {
-  return medication.status === "active";
 }
 
 interface Lab extends Item {
@@ -218,10 +213,18 @@ function numericValue(observation: Observation, code: string): number | null {
   for (const part of parts) {
     const value = part.valueQuantity?.value;
     if (hasCode(part.code, LOINC, code) && typeof value === "number") {
-      return value;
+      return toOneDecimal(value);
     }
   }
   return null;
+}
+
+/**
+ * The training CSV holds lab values to one decimal place, while FHIR servers keep more.
+ * Rounding half up on the decimal digits avoids binary surprises such as 30.15 -> 30.1.
+ */
+function toOneDecimal(value: number): number {
+  return Number(`${Math.round(Number(`${value}e1`))}e-1`);
 }
 
 /** SQL COUNT(DISTINCT code): keeps the earliest entry for each code. */
