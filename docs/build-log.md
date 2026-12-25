@@ -172,3 +172,55 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
   - The base rate is one constant, and a test checks it against the model card.
   - The card scrolls into view when ready, so the notice is visible. Focus stays on the button.
   - A note under the inputs says that active medications are partly inferred.
+
+## Stage 9: CI, deployment readiness and README (done)
+
+- **Files:** `.github/workflows/ci.yml`, `README.md`, `docs/feature-mapping.md`, `LICENSE`.
+- **Checks:** lint, typecheck, test and build pass (190 tests, 1 skipped). The CI steps were also
+  run on a clean export of the repo with a fresh `npm ci`, no `.env.local`, and made-up values
+  for `MODEL_API_URL` and `NEXT_PUBLIC_FHIR_ISS`. All passed. The workflow itself has not run on
+  GitHub yet.
+- **Build needs:** only those two variables, plus internet access, because `next/font` downloads
+  the Geist font during the build.
+- **Decisions I made**
+  - `docs/feature-mapping.md` is new. The README has to link to the mapping, and the build plan
+    that contains it is not in git.
+  - The name in `LICENSE` is now "Kwadwo Ohene Darko".
+- **Left for you:** deployment, the demo link and the screenshots.
+
+## Manual tests
+
+These need a real sign-in, a deployment or a person's judgement.
+
+**Sign-in (run `npm run dev` first)**
+
+1. Open `/`, choose Sign in, sign in at the sandbox, and check that you land on `/patients` with
+   the clinician's name in the header.
+2. In the Network tab, find the redirect to `authorize`. Check that it has a `code_challenge` and
+   the scopes ending in `.rs`.
+3. Refresh `/patients`: you should stay signed in.
+4. Sign out: you should return to `/`, and opening `/patients` should send you back to `/`.
+5. Start signing in and cancel at the sandbox: you should see a readable error.
+
+**Main flow, signed in**
+
+6. Type a surname, then clear it. Turn on "Type 2 diabetes only" and use "Load more". On
+   2026-12-25 the filter gave 72 patients.
+7. Open an eligible patient and predict. About 41 of the 72 are eligible. Try three patients and
+   check that the risks differ and every input is explained.
+8. Check the `/api/predict` request in the Network tab: it should hold the 13 values and nothing
+   else.
+9. Refresh after a prediction: the result should be gone.
+10. Use only the keyboard: Tab to Predict risk, press Enter, and read the result. If you can, repeat
+    with a screen reader.
+11. After the model has been idle, the first prediction may say it took too long. Check that Try
+    again works.
+12. Leave the app open for more than an hour, then search: it should ask you to sign in again.
+
+**After deploying to Vercel**
+
+13. Check that CI is green on GitHub.
+14. Set `MODEL_API_URL` and `NEXT_PUBLIC_FHIR_ISS` for Production and Preview. Then sign in, search,
+    predict and sign out on the live URL.
+15. Run a Lighthouse accessibility check on the patient page.
+16. Add the demo link and screenshots to `README.md`.
