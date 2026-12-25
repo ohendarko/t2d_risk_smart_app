@@ -41,3 +41,24 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
   - A stored session counts as signed in only with an unexpired token. fhirclient alone would
     accept an abandoned sign-in.
 - **Left undone:** nothing.
+
+## Stage 3: Patient list (done)
+
+- **Files:** `src/lib/fhir/{codes,errors,patients,format}.ts`,
+  `src/components/FhirErrorPanel.tsx`, `src/components/patients/*`,
+  `src/app/patients/page.tsx`, `src/app/patients/[id]/page.tsx` (placeholder),
+  `tests/fhir/{patients,format}.test.ts`.
+- **Checks:** lint, typecheck and test pass (39 tests).
+- **Checked against the open sandbox endpoint (no sign-in):** 703 patients in total, 72 with
+  type 2 diabetes over 3 pages and no duplicates; `name=smi` finds 2.
+- **Decisions I made**
+  - Card links are not prefetched. Next.js would otherwise send the id of every listed
+    patient to the app's own server.
+  - "Back to patients" remembers the search in memory, not in the patient page's URL, for the
+    same reason. After a reload of the patient page it returns to the full list.
+  - Error messages never repeat the request URL, because it contains patient ids.
+  - Ages follow Athena's year rule, so someone born on 29 February has a birthday on
+    28 February in other years. This is from my knowledge of Athena, not tested against it.
+- **Known limit, from the planned URLs:** opening `/patients/<id>`, or reloading
+  `/patients?q=<name>`, sends that id or search term to the app's own web server as part of
+  the page address. A real deployment should avoid that.
