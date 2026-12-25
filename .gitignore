@@ -42,3 +42,9 @@ next-env.d.ts
 
 CLAUDE.md
 build-plan.md
+
+# parity harness: large, generated or downloaded files
+/tools/*.jar
+/tools/parity/data/
+/tools/parity/.venv/
+__pycache__/

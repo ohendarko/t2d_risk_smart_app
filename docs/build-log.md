@@ -22,3 +22,22 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
   - The uncommitted `.gitignore` edit (ignoring `CLAUDE.md` and `build-plan.md`) is in this
     commit.
 - **Left undone:** nothing.
+
+## Stage 2: SMART clinician sign-in (done)
+
+- **Files:** `src/lib/smart/{config,session,useSession,clinician}.ts`,
+  `src/lib/fhir/{types,format}.ts` (types and `displayName` brought forward from Stage 3),
+  `src/components/{SiteHeader,SessionGuard,ErrorPanel}.tsx`,
+  `src/app/{launch,callback,patients}/page.tsx`, `src/app/patients/layout.tsx`, ADR 0002,
+  `tests/smart/session.test.ts`, `tests/fhir/format.test.ts`.
+- **Checks:** lint, typecheck and test pass (17 tests).
+- **Scopes:** the sandbox advertises `permission-v2`, and its authorize endpoint accepts the
+  v2 scopes and sends the browser on to the sign-in page. No switch to v1 was needed. The full
+  sign-in still needs your manual test.
+- **Decisions I made**
+  - PKCE is `required`, not "if supported".
+  - Signing out does a full page load, because Next.js otherwise keeps recent pages, with
+    patient details, alive in memory.
+  - A stored session counts as signed in only with an unexpired token. fhirclient alone would
+    accept an abandoned sign-in.
+- **Left undone:** nothing.
