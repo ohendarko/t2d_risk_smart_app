@@ -14,7 +14,10 @@ export function statusOf(error: unknown): number | null {
  * URL, which contains patient ids, so it is not shown or logged.
  */
 export function describeFhirError(error: unknown): FhirProblem {
-  if (error instanceof FilterNotSupportedError) {
+  if (
+    error instanceof FilterNotSupportedError ||
+    error instanceof UnexpectedAnswerError
+  ) {
     return { message: error.message, signInAgain: false };
   }
   const status = statusOf(error);
@@ -40,6 +43,14 @@ export function describeFhirError(error: unknown): FhirProblem {
     message: "The FHIR server could not be reached. Check your connection.",
     signInAgain: false,
   };
+}
+
+/** The server answered successfully, but not with the patients or a clear "none". */
+export class UnexpectedAnswerError extends Error {
+  constructor() {
+    super("The FHIR server answered, but did not return a patient list.");
+    this.name = "UnexpectedAnswerError";
+  }
 }
 
 export class FilterNotSupportedError extends Error {

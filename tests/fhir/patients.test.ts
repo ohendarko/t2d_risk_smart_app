@@ -1,5 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
-import { describeFhirError, FilterNotSupportedError } from "@/lib/fhir/errors";
+import {
+  describeFhirError,
+  FilterNotSupportedError,
+  UnexpectedAnswerError,
+} from "@/lib/fhir/errors";
 import {
   appendPatients,
   type FhirRequester,
@@ -63,6 +67,58 @@ describe("searchPatients", () => {
     ).toEqual({ patients: [], nextUrl: null });
   });
 
+  // Each of these once appeared as "No patients were found" straight after sign-in.
+  describe("a successful answer that does not mean zero patients", () => {
+    const all = { term: "", t2dOnly: false };
+    const patients = {
+      resourceType: "Bundle",
+      entry: [{ resource: { resourceType: "Patient", id: "a" } }],
+    };
+    const outcome = { resourceType: "OperationOutcome", issue: [] };
+    const stillPreparing = {
+      resourceType: "Bundle",
+      link: [{ relation: "next", url: "https://x/next" }],
+    };
+    const answering = (...answers: unknown[]) => {
+      const { client, request } = clientReturning(answers.at(-1));
+      for (const a of answers.slice(0, -1)) request.mockResolvedValueOnce(a);
+      return { client, request };
+    };
+
+    test.each([
+      ["an error document", outcome],
+      ["a blank body", null],
+      ["a count without the patients", { resourceType: "Bundle", total: 1070 }],
+    ])("%s: asks the same question again", async (_, first) => {
+      const { client, request } = answering(first, patients);
+      const page = await searchPatients(client, all);
+      expect(page.patients.map((p) => p.id)).toEqual(["a"]);
+      expect(request).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: "Patient?_count=24" }),
+      );
+    });
+
+    test("an empty page with more to come: follows the next link", async () => {
+      const { client, request } = answering(stillPreparing, patients);
+      const page = await searchPatients(client, all);
+      expect(page.patients.map((p) => p.id)).toEqual(["a"]);
+      expect(request).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: "https://x/next" }),
+      );
+    });
+
+    test.each([
+      ["error documents", outcome],
+      ["empty pages", stillPreparing],
+    ])("nothing but %s: an error, never an empty list", async (_, answer) => {
+      const { client, request } = clientReturning(answer);
+      await expect(searchPatients(client, all)).rejects.toBeInstanceOf(
+        UnexpectedAnswerError,
+      );
+      expect(request).toHaveBeenCalledTimes(3);
+    });
+  });
+
   test("a rejected diabetes filter gives a clear error", async () => {
     const { client } = clientReturning(httpError(400));
     await expect(
@@ -105,6 +161,11 @@ describe("describeFhirError", () => {
         "secret-id",
       );
     }
+  });
+  test("an unreadable answer is not described as a connection problem", () => {
+    expect(describeFhirError(new UnexpectedAnswerError()).message).toMatch(
+      /did not return a patient list/,
+    );
   });
   test("a network failure says the server could not be reached", () => {
     expect(describeFhirError(new TypeError("Failed to fetch")).message).toMatch(

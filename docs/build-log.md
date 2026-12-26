@@ -188,6 +188,20 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
   - The name in `LICENSE` is now "Kwadwo Ohene Darko".
 - **Left for you:** deployment, the demo link and the screenshots.
 
+## Fix: "No patients were found" after sign-in
+
+- **Reported:** `/patients` was empty straight after sign-in, and a refresh fixed it.
+- **Cause:** `fetchPage` in `src/lib/fhir/patients.ts` read every successful answer without
+  patients as "zero patients", including an error document and an empty page with a "next" link.
+  Both reproduce the report against a stand-in SMART server. Which one the sandbox sent is not
+  known: 18 fresh searches there all came back normal.
+- **Ruled out:** a race between `/callback` and `/patients`. Six timings and routes that complete
+  sign-in listed patients on both the dev and the production build.
+- **Fix:** such answers are asked again, up to three requests, and then shown as "Could not load
+  patients". An empty list needs no entries, no next link and no count above zero.
+- **Also:** the logic of `useSession` moved into `watchSession` in `session.ts`, so tests can
+  cover "signed out, then signed in" without a browser.
+
 ## Manual tests
 
 These need a real sign-in, a deployment or a person's judgement.

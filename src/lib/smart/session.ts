@@ -129,8 +129,33 @@ export function signOut(): void {
   window.location.assign("/");
 }
 
-/** Calls `listener` when sign-in completes. Returns a function that stops listening. */
-export function onSessionChange(listener: () => void): () => void {
-  window.addEventListener(SESSION_EVENT, listener);
-  return () => window.removeEventListener(SESSION_EVENT, listener);
+export type Session =
+  | { status: "loading" | "signed-out" | "error"; client: null }
+  | { status: "signed-in"; client: SmartClient };
+
+/**
+ * Reports the sign-in state now, and again whenever sign-in completes. Every report is a
+ * fresh check, so an earlier "signed out" or failed one never sticks. Returns a function
+ * that stops watching.
+ */
+export function watchSession(report: (session: Session) => void): () => void {
+  let active = true;
+  const check = () =>
+    getClient().then(
+      (client) => {
+        if (!active) return;
+        report(
+          client
+            ? { status: "signed-in", client }
+            : { status: "signed-out", client: null },
+        );
+      },
+      () => active && report({ status: "error", client: null }),
+    );
+  check();
+  window.addEventListener(SESSION_EVENT, check);
+  return () => {
+    active = false;
+    window.removeEventListener(SESSION_EVENT, check);
+  };
 }

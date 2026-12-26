@@ -1,9 +1,16 @@
 import type { SmartClient } from "@/lib/smart/session";
 import { anyOf, SNOMED, T2D_CODE } from "./codes";
-import { FilterNotSupportedError, statusOf } from "./errors";
+import {
+  FilterNotSupportedError,
+  statusOf,
+  UnexpectedAnswerError,
+} from "./errors";
 import type { Bundle, Patient } from "./types";
 
 export const PAGE_SIZE = 24;
+
+/** How often one page is asked for before giving up with an error. */
+const MAX_REQUESTS = 3;
 
 export interface PatientSearch {
   term: string;
@@ -57,20 +64,33 @@ export function loadMore(
   return fetchPage(client, nextUrl, signal);
 }
 
+/**
+ * Fetches one page. "No patients" is only believed when the server gives an empty list, no
+ * further pages and no count that says otherwise. A successful answer can also be an error
+ * document, or an empty page while the server is still searching; those are asked again.
+ */
 async function fetchPage(
   client: FhirRequester,
   url: string,
   signal?: AbortSignal,
 ): Promise<PatientPage> {
-  const bundle = await client.request<Bundle<Patient>>({ url, signal });
-  const patients = (bundle.entry ?? [])
-    .map((entry) => entry.resource)
-    .filter(
-      (r): r is PatientWithId => r?.resourceType === "Patient" && Boolean(r.id),
-    );
-  const nextUrl =
-    bundle.link?.find((link) => link.relation === "next")?.url ?? null;
-  return { patients, nextUrl };
+  for (let asked = 0; asked < MAX_REQUESTS; asked++) {
+    const bundle = await client.request<Bundle<Patient> | null>({ url, signal });
+    if (bundle?.resourceType !== "Bundle") continue;
+    const patients = (bundle.entry ?? [])
+      .map((entry) => entry.resource)
+      .filter(
+        (r): r is PatientWithId =>
+          r?.resourceType === "Patient" && Boolean(r.id),
+      );
+    const nextUrl =
+      bundle.link?.find((link) => link.relation === "next")?.url ?? null;
+    if (patients.length > 0 || (!nextUrl && !bundle.total)) {
+      return { patients, nextUrl };
+    }
+    url = nextUrl ?? url;
+  }
+  throw new UnexpectedAnswerError();
 }
 
 /** Adds a page to the list, skipping anyone already shown. */

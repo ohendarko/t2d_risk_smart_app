@@ -92,6 +92,8 @@ export interface Observation {
 
 export interface Bundle<T> {
   resourceType: "Bundle";
+  /** How many resources match in all. Servers may leave it out. */
+  total?: number;
   link?: { relation?: string; url?: string }[];
   entry?: { fullUrl?: string; resource?: T }[];
 }
