@@ -202,6 +202,19 @@ Pre-approved dependencies: zod, fhirclient, vitest, tsx (dev), duckdb in
 - **Also:** the logic of `useSession` moved into `watchSession` in `session.ts`, so tests can
   cover "signed out, then signed in" without a browser.
 
+## Fix: the list filled with "Name not recorded"
+
+- **Reported:** every card on `/patients` read "Name not recorded".
+- **Cause:** the public sandbox is open to writes, and test tools add blank Patients to it. On
+  2026-12-26 it held 900 patients, 199 of them with no name and no birth date. An unfiltered
+  search returned 16 of those in its first 24. The numbers change by the hour.
+- **Fix**
+  - "Type 2 diabetes only" is on unless the address has `t2d=0`. None of the 77 patients it
+    found were blank.
+  - Records with no name and no birth date are hidden, and the page says how many.
+  - Searches use `_sort=family`. Paging through all 900 lost and repeated nobody, and every blank
+    record came after the 701 others. `_sort=_lastUpdated` left some real records behind them.
+
 ## Manual tests
 
 These need a real sign-in, a deployment or a person's judgement.
@@ -218,8 +231,8 @@ These need a real sign-in, a deployment or a person's judgement.
 
 **Main flow, signed in**
 
-6. Type a surname, then clear it. Turn on "Type 2 diabetes only" and use "Load more". On
-   2026-12-25 the filter gave 72 patients.
+6. Check that "Type 2 diabetes only" is already ticked. Type a surname, then clear it, and use
+   "Load more". On 2026-12-26 the filter gave 77 patients. Untick it and check that the list grows.
 7. Open an eligible patient and predict. About 41 of the 72 are eligible. Try three patients and
    check that the risks differ and every input is explained.
 8. Check the `/api/predict` request in the Network tab: it should hold the 13 values and nothing

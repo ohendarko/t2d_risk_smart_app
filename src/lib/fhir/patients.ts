@@ -29,7 +29,12 @@ export type FhirRequester = Pick<SmartClient, "request">;
 
 /** The search runs on the FHIR server; the browser never downloads the whole list. */
 export function patientSearchUrl({ term, t2dOnly }: PatientSearch): string {
-  const params = new URLSearchParams({ _count: String(PAGE_SIZE) });
+  const params = new URLSearchParams({
+    _count: String(PAGE_SIZE),
+    // By surname. The sandbox puts records without one last, so blank test records do not
+    // fill the first pages.
+    _sort: "family",
+  });
   // "name" matches the start of any name part, so "smi" finds Smith.
   if (term.trim()) params.set("name", term.trim());
   // Reverse chaining: only patients that some matching Condition points to.

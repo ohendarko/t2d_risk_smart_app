@@ -17,8 +17,10 @@ No configuration is needed: the app already knows which sandbox to use.
 2. Choose **Sign in**. The app starts a SMART **provider standalone launch** against the
    [SMART Health IT](https://launch.smarthealthit.org) R4 sandbox, which holds synthetic patients only.
 3. At the sandbox, sign in as any practitioner it offers and approve the requested access.
-4. You return to **Patients**, with the practitioner's name in the header. Tick
-   **Type 2 diabetes only**, or search by surname, then open a patient's card.
+4. You return to **Patients**, with the practitioner's name in the header. The list already shows
+   **Type 2 diabetes only**; untick it to see everyone. Search by name if you like, then open a
+   patient's card. The sandbox is open to writes, so blank test records (no name and no birth
+   date) are hidden, and the page says how many.
 5. The patient page shows the patient's details and an eligibility check. On an eligible
    patient, choose **Predict risk**.
 6. Success: progress steps, then the estimated risk as a percentage, the training cohort's base
@@ -137,7 +139,7 @@ and 17% of index dates were a day out.
 | Resource | Request | Used for | Code |
 | --- | --- | --- | --- |
 | Practitioner | `client.user.read()` (from `fhirUser`) | Name in the header | `src/lib/smart/clinician.ts` |
-| Patient | `Patient?name=...&_count=24`, with `_has:Condition:patient:code=http://snomed.info/sct\|44054006` for the filter; then `Patient/[id]` | Card grid; patient header | `src/lib/fhir/patients.ts`, `src/lib/fhir/patient.ts` |
+| Patient | `Patient?name=...&_count=24&_sort=family`, with `_has:Condition:patient:code=http://snomed.info/sct\|44054006` for the filter (on by default); then `Patient/[id]` | Card grid; patient header | `src/lib/fhir/patients.ts`, `src/lib/fhir/patient.ts` |
 | Condition | `Condition?patient=[id]` | Eligibility (type 2 diabetes date, other diabetes types), prediabetes, active conditions | `src/lib/fhir/record.ts`, `src/lib/features/eligibility.ts` |
 | Encounter | `Encounter?patient=[id]&date=ge...` | Visits by class in the 2 years before diagnosis; length of history | `record.ts`, `src/lib/features/encounterClass.ts` |
 | MedicationRequest, Medication | `MedicationRequest?patient=[id]&_include=MedicationRequest:medication` | Medicines active at diagnosis | `record.ts`, `src/lib/features/medications.ts` |

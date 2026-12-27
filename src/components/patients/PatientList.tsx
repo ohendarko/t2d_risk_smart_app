@@ -5,6 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { FhirErrorPanel } from "@/components/FhirErrorPanel";
 import { useSmartClient } from "@/components/SessionGuard";
 import {
+  hideBlankRecords,
+  listSummary,
+  readSearch,
+  writeSearch,
+} from "@/lib/display/patientList";
+import {
   appendPatients,
   loadMore,
   type PatientPage,
@@ -15,26 +21,21 @@ import { PatientCard } from "./PatientCard";
 
 const DEBOUNCE_MS = 300;
 
-/** What the grid shows, and which search it belongs to. */
+/** What the server returned, blank records included, and which search it belongs to. */
 type Results = { key: string } & (
   | { status: "loaded"; page: PatientPage }
   | { status: "failed"; error: unknown }
 );
 
-/** The URL holds the search (?q= and ?t2d=1), so Back and Reload restore it. */
-function writeSearch(q: string, t2dOnly: boolean) {
-  const params = new URLSearchParams();
-  if (q.trim()) params.set("q", q);
-  if (t2dOnly) params.set("t2d", "1");
-  const query = params.toString();
+function updateAddress(term: string, t2dOnly: boolean) {
+  const query = writeSearch({ term, t2dOnly });
   window.history.replaceState(null, "", query ? `?${query}` : "/patients");
 }
 
 export function PatientList() {
   const client = useSmartClient();
   const searchParams = useSearchParams();
-  const q = searchParams.get("q") ?? "";
-  const t2dOnly = searchParams.get("t2d") === "1";
+  const { term: q, t2dOnly } = readSearch(searchParams);
   const term = q.trim();
 
   const [attempt, setAttempt] = useState(0);
@@ -47,6 +48,9 @@ export function PatientList() {
   // Results for an earlier search must never appear under the current one.
   const current = results?.key === key ? results : null;
   const alreadyLoaded = current !== null;
+  const { shown, hiddenCount } = hideBlankRecords(
+    current?.status === "loaded" ? current.page.patients : [],
+  );
 
   useEffect(() => {
     if (alreadyLoaded) return;
@@ -108,10 +112,17 @@ export function PatientList() {
       {current?.status === "loaded" && (
         <>
           <p role="status" className="text-sm text-slate-700">
-            {summary(current.page, term, t2dOnly)}
+            {listSummary(
+              { term, t2dOnly },
+              {
+                shownCount: shown.length,
+                hiddenCount,
+                hasMore: current.page.nextUrl !== null,
+              },
+            )}
           </p>
           <ul className="flex flex-wrap gap-4">
-            {current.page.patients.map((patient) => (
+            {shown.map((patient) => (
               <li key={patient.id} className="w-full sm:w-64">
                 <PatientCard patient={patient} />
               </li>
@@ -147,15 +158,6 @@ export function PatientList() {
   );
 }
 
-function summary(page: PatientPage, term: string, t2dOnly: boolean): string {
-  const who = t2dOnly ? "patients with type 2 diabetes" : "patients";
-  const match = term ? ` whose name matches “${term}”` : "";
-  const count = page.patients.length;
-  if (count === 0) return `No ${who}${match} were found.`;
-  const noun = count === 1 ? who.replace("patients", "patient") : who;
-  return `Showing ${count} ${noun}${match}${page.nextUrl ? ". More are available." : "."}`;
-}
-
 function SearchForm({ q, t2dOnly }: { q: string; t2dOnly: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -175,7 +177,7 @@ function SearchForm({ q, t2dOnly }: { q: string; t2dOnly: boolean }) {
     window.clearTimeout(timer.current);
     const value = input.current?.value ?? "";
     lastWritten.current = value.trim() ? value : "";
-    writeSearch(value, nextT2dOnly);
+    updateAddress(value, nextT2dOnly);
   }
 
   return (

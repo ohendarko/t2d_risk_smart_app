@@ -25,9 +25,9 @@ const httpError = (status: number) =>
   });
 
 describe("patientSearchUrl", () => {
-  test("asks for one page of 24 when there is no search", () => {
+  test("asks for one page of 24, by surname, when there is no search", () => {
     expect(patientSearchUrl({ term: "  ", t2dOnly: false })).toBe(
-      "Patient?_count=24",
+      "Patient?_count=24&_sort=family",
     );
   });
   test("adds the trimmed name and the diabetes filter", () => {
@@ -35,6 +35,7 @@ describe("patientSearchUrl", () => {
     const params = new URLSearchParams(url.split("?")[1]);
     expect(Object.fromEntries(params)).toEqual({
       _count: "24",
+      _sort: "family",
       name: "o'neil & co",
       "_has:Condition:patient:code": "http://snomed.info/sct|44054006",
     });
@@ -94,7 +95,7 @@ describe("searchPatients", () => {
       const page = await searchPatients(client, all);
       expect(page.patients.map((p) => p.id)).toEqual(["a"]);
       expect(request).toHaveBeenLastCalledWith(
-        expect.objectContaining({ url: "Patient?_count=24" }),
+        expect.objectContaining({ url: "Patient?_count=24&_sort=family" }),
       );
     });
 
