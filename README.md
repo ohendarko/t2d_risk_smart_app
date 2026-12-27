@@ -13,7 +13,7 @@ reads FHIR, so the project
 
 No configuration is needed: the app already knows which sandbox to use.
 
-1. Open **<DEPLOYED_URL>** (the first URL to open).
+1. Open **[T2 Risk SMART](https://t2d-risk-smart-app.vercel.app/)**.
 2. Choose **Sign in**. The app starts a SMART **provider standalone launch** against the
    [SMART Health IT](https://launch.smarthealthit.org) R4 sandbox, which holds synthetic patients only.
 3. At the sandbox, sign in as any practitioner it offers and approve the requested access.
